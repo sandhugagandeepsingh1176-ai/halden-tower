@@ -1,0 +1,5 @@
+*.hdr binary
+*.bin binary
+*.glb binary
+*.jpg binary
+*.webp binary

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halden Tower — Northline Builders</title>
+<meta name="description" content="Explore Halden Tower floor by floor: open any office floor in 3D and walk through it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1f2b30; --paper:#eef0ed; --brass:#8a6331; --brass-l:#d9b57e;
+  --slate:#24343d; --muted:#5b686d; --line:rgba(31,43,48,.14); --ok:#3d6a4e;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9c3d6;color:var(--ink);
+  font-family:'Archivo',system-ui,sans-serif;font-variation-settings:'wdth' 100;-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;outline:none;touch-action:none}
+.labels{position:fixed!important;inset:0;pointer-events:none;z-index:2}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:2px solid var(--brass-l);outline-offset:2px}
+
+/* loading */
+#loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#1e2d35;color:var(--paper);transition:opacity .8s}
+body.ready #loader{opacity:0;pointer-events:none}
+.load-in{width:min(360px,80vw)}
+.load-in h1{margin:0 0 6px;font-size:1.9rem;font-weight:700;font-variation-settings:'wdth' 118}
+.load-in p{margin:0 0 18px;opacity:.75}
+.track{height:3px;background:rgba(238,240,237,.18);overflow:hidden}
+#loadBar{height:100%;background:var(--brass-l);transform-origin:left;transform:scaleX(0);transition:transform .3s}
+#loadText{margin-top:12px;font-size:.9rem;opacity:.85;font-feature-settings:'tnum';line-height:1.45}
+#loader.error #loadBar{background:#d77}
+#loader.error #loadText{opacity:1}
+
+/* header */
+header.top{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;justify-content:space-between;align-items:center;
+  padding:18px clamp(16px,3vw,32px);color:#fff;pointer-events:none;text-shadow:0 1px 14px rgba(15,30,40,.45)}
+header.top a,header.top button{pointer-events:auto;color:inherit;text-decoration:none}
+.brand{font-weight:700;font-variation-settings:'wdth' 118;font-size:1.02rem}
+.brand span{font-weight:400;opacity:.8;margin-left:.35em}
+.hdr-r{display:flex;gap:10px;align-items:center}
+.enquire{border:1px solid rgba(255,255,255,.6);padding:7px 16px;border-radius:999px;font-size:.9rem;background:rgba(20,35,45,.18);backdrop-filter:blur(6px)}
+.enquire:hover{background:rgba(20,35,45,.35)}
+.credits-btn{border:0;background:none;font-size:.85rem;opacity:.85;text-decoration:underline;text-underline-offset:3px}
+
+/* buttons */
+.btn{border:1px solid var(--ink);background:transparent;padding:11px 18px;border-radius:4px;font-size:.95rem;font-weight:600;line-height:1.1}
+.btn.primary{background:var(--brass);border-color:var(--brass);color:#fff}
+.btn.primary:hover{background:#74521f;border-color:#74521f}
+.btn:disabled{opacity:.4;cursor:default}
+
+/* tower view */
+#towerUI::before{content:'';position:fixed;left:0;bottom:0;width:min(720px,100%);height:75vh;z-index:3;pointer-events:none;
+  background:radial-gradient(ellipse at 0% 100%,rgba(12,24,32,.62),rgba(12,24,32,.3) 45%,transparent 72%)}
+.floorinfo{position:fixed;z-index:4;left:clamp(16px,4vw,56px);bottom:clamp(20px,6vh,60px);max-width:430px;color:#fff;
+  text-shadow:0 1px 18px rgba(12,26,34,.55)}
+.tower-name{margin:0 0 10px;font-size:1rem;font-variation-settings:'wdth' 112}
+.bignum{font-weight:800;font-variation-settings:'wdth' 125;font-size:clamp(6.5rem,15vw,13rem);line-height:.8;letter-spacing:-.045em;
+  margin:0 0 18px -.04em;font-feature-settings:'tnum'}
+.floorinfo h1{margin:0 0 6px;font-size:clamp(1.4rem,2.2vw,1.8rem);font-weight:600;font-variation-settings:'wdth' 108;line-height:1.15}
+.floorinfo .meta{margin:0 0 4px;font-size:1rem;line-height:1.45}
+.status{margin:0 0 20px;font-weight:600;font-size:.95rem}
+.floorinfo .status[data-s=available]{color:#c9f0d2}
+.floorinfo .status[data-s=under-offer]{color:var(--brass-l)}
+.floorinfo .status[data-s=leased]{color:#e3e8ea}
+.floorinfo .btn{text-shadow:none}
+.hint{margin:16px 0 0;font-size:.85rem;max-width:36ch;line-height:1.4;opacity:.9}
+
+.rail{position:fixed;z-index:4;right:clamp(10px,2.2vw,26px);top:76px;bottom:24px;list-style:none;margin:0;padding:4px 2px;
+  display:flex;flex-direction:column;gap:1px;overflow-y:auto;scrollbar-width:none;
+  background:rgba(20,35,45,.22);backdrop-filter:blur(8px);border-radius:6px}
+.rail::-webkit-scrollbar{display:none}
+.rail li{flex:1 0 auto}
+.rail button{width:46px;height:100%;min-height:16px;border:0;background:transparent;color:#fff;font-size:.72rem;font-weight:600;
+  font-feature-settings:'tnum';border-radius:3px;display:flex;align-items:center;justify-content:center;gap:4px;opacity:.82}
+.rail button::after{content:'';width:5px;height:5px;border-radius:50%;background:#9be0ac}
+.rail button.s-leased::after{background:rgba(255,255,255,.35)}
+.rail button.s-under-offer::after{background:var(--brass-l)}
+.rail button:hover{opacity:1;background:rgba(255,255,255,.14)}
+.rail button[aria-current=true]{opacity:1;background:var(--brass);color:#fff}
+
+/* panels */
+.panel{position:fixed;z-index:5;background:rgba(238,240,237,.95);backdrop-filter:blur(8px);color:var(--ink);border-radius:6px;
+  box-shadow:0 6px 30px rgba(10,25,35,.18)}
+#floorUI{left:clamp(12px,2vw,24px);top:76px;width:340px;max-height:calc(100vh - 100px);overflow:auto;padding:20px 22px 22px}
+.back{border:0;background:none;padding:0;color:var(--muted);font-size:.9rem;margin-bottom:14px}
+.back:hover{color:var(--ink)}
+#floorUI h2{margin:0 0 6px;font-size:1.6rem;font-weight:700;font-variation-settings:'wdth' 112;line-height:1.1}
+#floorUI .meta{margin:0 0 6px;color:var(--muted);line-height:1.45}
+#floorUI .status{margin-bottom:18px}
+#floorUI .status[data-s=available]{color:var(--ok)}
+#floorUI .status[data-s=under-offer]{color:var(--brass)}
+#floorUI .status[data-s=leased]{color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+#floorUI h3{margin:0 0 6px;font-size:.95rem;font-weight:600}
+.rooms{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.rooms button{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;font-size:.95rem;
+  display:flex;justify-content:space-between}
+.rooms button:hover{color:var(--brass)}
+.rooms button span{color:var(--muted);font-size:.85rem}
+.tip{margin:14px 0 0;font-size:.82rem;color:var(--muted);line-height:1.4}
+.room-label{pointer-events:auto;border:0;background:rgba(238,240,237,.94);color:var(--ink);border-radius:999px;padding:5px 11px;
+  font-size:.78rem;font-weight:600;white-space:nowrap;box-shadow:0 2px 10px rgba(20,32,38,.25)}
+.room-label:hover{background:var(--brass);color:#fff}
+
+#walkUI{left:clamp(12px,2vw,24px);bottom:clamp(12px,2vw,24px);width:min(620px,calc(100% - 24px));display:grid;grid-template-columns:180px 1fr;overflow:hidden}
+#walkUI figure{margin:0;position:relative;background:#c9ccc8;min-height:170px}
+#walkUI img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}
+#walkUI img.in{opacity:1}
+#walkUI figcaption{position:absolute;left:8px;bottom:8px;font-size:.7rem;color:#fff;background:rgba(20,32,38,.55);padding:3px 7px;border-radius:3px}
+.wbody{padding:14px 18px}
+.wstep{margin:0 0 2px;color:var(--muted);font-size:.8rem;font-feature-settings:'tnum'}
+#wTitle{margin:0 0 6px;font-size:1.25rem;font-weight:700;font-variation-settings:'wdth' 112;line-height:1.1}
+#wText{margin:0 0 12px;line-height:1.45;max-width:52ch;font-size:.92rem}
+#walkUI .btn{padding:9px 14px;font-size:.88rem}
+.wnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wnav .link{border:0;background:none;padding:6px 4px;color:var(--muted);font-size:.9rem;text-decoration:underline;text-underline-offset:3px}
+.wnav .link:hover{color:var(--ink)}
+#roamUI{left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:16px;align-items:center;padding:10px 12px 10px 18px;max-width:calc(100% - 24px)}
+#roamUI p{margin:0;font-size:.9rem}
+#fade{position:fixed;inset:0;z-index:9;background:#111c22;opacity:0;pointer-events:none}
+#tip{position:fixed;z-index:7;pointer-events:none;background:rgba(238,240,237,.95);color:var(--ink);border-radius:4px;padding:6px 10px;
+  font-size:.82rem;line-height:1.3;box-shadow:0 4px 16px rgba(10,25,35,.25);white-space:nowrap}
+#tip b{display:block;font-size:.9rem}
+.crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);z-index:3;pointer-events:none}
+
+dialog{border:0;border-radius:8px;padding:24px 26px;max-width:min(560px,92vw);color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:rgba(15,25,32,.5)}
+dialog h2{margin:0 0 10px;font-size:1.3rem}
+dialog ul{padding-left:18px;line-height:1.55;font-size:.92rem}
+dialog a{color:var(--brass)}
+
+@media (max-width:760px){
+  .bignum{font-size:clamp(5.5rem,28vw,8rem)}
+  .floorinfo{right:70px;bottom:18px}
+  .floorinfo .meta{font-size:.9rem}
+  .hint,.credits-btn{display:none}
+  .rail button{width:40px}
+  #floorUI{left:0;right:0;top:auto;bottom:0;width:auto;max-height:48vh;border-radius:12px 12px 0 0;padding:16px 18px}
+  #walkUI{left:0;bottom:0;width:100%;grid-template-columns:1fr;border-radius:12px 12px 0 0}
+  #walkUI figure{min-height:110px;height:110px}
+  .wbody{padding:14px 16px}
+  #wText{font-size:.93rem;margin-bottom:12px}
+  .coarse-hide{display:none}
+}
+@media (pointer:coarse){ .coarse-hide{display:none} }
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
+</script>
+</head>
+<body data-mode="tower">
+<div id="stage" aria-label="3D view of Halden Tower"></div>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="load-in">
+    <h1>Halden Tower</h1>
+    <p>Northline Builders</p>
+    <div class="track"><div id="loadBar"></div></div>
+    <div id="loadText">Loading</div>
+  </div>
+</div>
+
+<header class="top">
+  <a class="brand" href="#">Northline<span>Builders</span></a>
+  <div class="hdr-r">
+    <button class="credits-btn" id="creditsBtn">Credits</button>
+    <a class="enquire" href="mailto:sales@northline.example?subject=Halden%20Tower%20enquiry">Enquire</a>
+  </div>
+</header>
+
+<section id="towerUI">
+  <div class="floorinfo">
+    <p class="tower-name">Halden Tower, 42 office floors</p>
+    <div class="bignum" id="bignum" aria-hidden="true">30</div>
+    <h1 id="floorTitle">Level 30 office</h1>
+    <p class="meta" id="floorMeta"></p>
+    <p class="status" id="floorStatus"></p>
+    <button class="btn primary" id="openFloor">Open level 30</button>
+    <p class="hint">Scroll or use the arrow keys to move between floors. Drag to fly around the tower, click a floor to open it.</p>
+  </div>
+  <ol class="rail" id="rail" aria-label="Floors"></ol>
+</section>
+
+<section id="floorUI" class="panel" hidden>
+  <button class="back" id="backTower">← Back to the tower</button>
+  <h2 id="fTitle"></h2>
+  <p class="meta" id="fMeta"></p>
+  <p class="status" id="fStatus"></p>
+  <div class="actions">
+    <button class="btn primary" id="startWalk">Start the walkthrough</button>
+    <button class="btn coarse-hide" id="freeWalk">Walk freely</button>
+  </div>
+  <h3>Stops</h3>
+  <ul class="rooms" id="roomList"></ul>
+  <p class="tip">Drag to turn the floor, scroll to zoom. Pick a stop to walk straight to it.</p>
+</section>
+
+<section id="walkUI" class="panel" hidden aria-live="polite">
+  <figure>
+    <img id="wPhoto" alt="">
+    <figcaption>Reference photo, Unsplash</figcaption>
+  </figure>
+  <div class="wbody">
+    <p class="wstep" id="wStep"></p>
+    <h2 id="wTitle"></h2>
+    <p id="wText"></p>
+    <div class="wnav">
+      <button class="btn" id="wPrev">Previous stop</button>
+      <button class="btn primary" id="wNext">Next stop</button>
+      <button class="link coarse-hide" id="wFree">Walk freely from here</button>
+      <button class="link" id="wExit">Exit walkthrough</button>
+    </div>
+  </div>
+</section>
+
+<section id="roamUI" class="panel" hidden>
+  <p>Move with W A S D or the arrow keys, hold Shift to go faster. Drag to look around.</p>
+  <button class="btn" id="rExit">Stop walking</button>
+</section>
+<div class="crosshair" id="crosshair" hidden></div>
+<div id="fade" aria-hidden="true"></div>
+<div id="tip" aria-hidden="true" hidden></div>
+
+<dialog id="credits">
+  <h2>Credits</h2>
+  <ul>
+    <li>Sky, textures and most furniture: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</li>
+    <li>Velvet sofa and armchairs: “GlamVelvetSofa” and “SheenChair” by Wayfair, from the <a href="https://github.com/KhronosGroup/glTF-Sample-Assets" target="_blank" rel="noopener">Khronos glTF sample assets</a> (CC BY 4.0).</li>
+    <li>Reference photos: <a href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a>.</li>
+    <li>3D engine: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT).</li>
+  </ul>
+  <button class="btn" id="creditsClose">Close</button>
+</dialog>
+
+<script>
+  // Module scripts and 3D files can't load from a double-clicked file. Explain how to open it instead.
+  if (location.protocol === 'file:') {
+    document.getElementById('loadText').innerHTML = 'This site needs to run from a local web server.<br>Double-click <b>start-site.bat</b> in the site folder, or run <code>python -m http.server 5173</code> there and open http://localhost:5173.';
+    document.getElementById('loader').classList.add('error');
+  }
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

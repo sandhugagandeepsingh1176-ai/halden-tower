@@ -1,0 +1,5 @@
+# local tooling
+.claude/
+__pycache__/
+# personal documents that live in this folder but are not part of the site
+*.pdf
